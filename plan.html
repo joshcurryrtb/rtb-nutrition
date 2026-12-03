@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en-AU">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Your RTB Nutrition Plan</title>
+<link rel="icon" href="logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Anton&family=Epilogue:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js" integrity="sha384-GFr3yTh5lJznCbZfpTtXnwboFsxqtTQoeTZCRHhE0579KrRmlCzen5AA8ohaB5ug" crossorigin="anonymous"></script>
+<style>
+:root{--bg:#F5F5F5;--card:#fff;--ink:#000;--grey:#797979;--line:#D9D9D9;--soft:#EDEDED;--red:#FF0028;--green:#0A8F3C;--pad:clamp(16px,4vw,48px)}
+*{box-sizing:border-box;margin:0;padding:0}
+body{background:var(--bg);color:var(--ink);font-family:'Epilogue',system-ui,sans-serif;font-size:17px;line-height:1.55}
+img{max-width:100%;display:block}
+h1,h2,h3{font-family:'Anton',Impact,sans-serif;text-transform:uppercase;font-weight:400;line-height:.98}
+h1{font-size:clamp(42px,8vw,84px)}
+h2{font-size:clamp(28px,4.4vw,44px)}
+h3{font-size:22px}
+.label{font-weight:500;text-transform:uppercase;letter-spacing:.08em;font-size:13px;color:var(--grey)}
+.nav{background:#000;color:#fff}.nav .bar{max-width:1100px;margin:0 auto;padding:14px var(--pad);display:flex;align-items:center;gap:14px}
+.nav img{height:30px}.nav span{font-family:'Anton';text-transform:uppercase;font-size:20px}
+.nav .sp{flex:1}
+.btn{display:inline-flex;align-items:center;gap:8px;background:#000;color:#fff;border:1px solid #000;border-radius:300px;font-family:inherit;font-weight:600;font-size:15px;padding:11px 20px;cursor:pointer;text-decoration:none}
+.btn.ghost{background:#fff;color:#000}
+.nav .btn{background:#fff;color:#000;border-color:#fff}
+.wrap{max-width:1100px;margin:0 auto;padding:0 var(--pad)}
+.hero{padding:clamp(36px,6vw,72px) 0 28px}
+.hero p{color:var(--grey);margin-top:14px;max-width:60ch;font-size:19px}
+.msg{background:#fff;border:1px solid var(--line);border-left:4px solid var(--red);padding:18px 20px;margin-top:22px;white-space:pre-wrap}
+.msg b{display:block;margin-bottom:4px}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:12px;margin-top:26px}
+.stat{background:#fff;border:1px solid var(--line);padding:18px}
+.stat b{display:block;font-family:'Anton';font-size:clamp(28px,4vw,40px);font-weight:400;line-height:1}
+.stat span{display:block;margin-top:6px;font-weight:500;text-transform:uppercase;letter-spacing:.06em;font-size:12px;color:var(--grey)}
+@media(max-width:620px){.stats{grid-template-columns:repeat(2,1fr)}}
+.tabs{display:flex;gap:6px;overflow-x:auto;margin:30px 0 16px;padding-bottom:4px}
+.tabs button{border:1px solid var(--line);background:#fff;border-radius:300px;padding:9px 16px;font-family:inherit;font-weight:600;font-size:14px;cursor:pointer;white-space:nowrap}
+.tabs button.on{background:#000;color:#fff;border-color:#000}
+.day{background:#fff;border:1px solid var(--line);margin-bottom:18px}
+.day>header{padding:18px 20px;border-bottom:1px solid var(--line);display:flex;flex-wrap:wrap;gap:8px 18px;align-items:baseline}
+.day>header h2{font-size:30px}
+.day>header .tot{color:var(--grey);font-size:15px}
+.meal{display:grid;grid-template-columns:200px minmax(0,1fr);gap:20px;padding:18px 20px;border-top:1px solid var(--soft)}
+.meal:first-of-type{border-top:0}
+.meal .ph{aspect-ratio:4/3;background:#111;overflow:hidden}
+.meal .ph img{width:100%;height:100%;object-fit:cover}
+.meal .noph{width:100%;height:100%;display:flex;align-items:flex-end;padding:12px;color:#fff;font-family:'Anton';text-transform:uppercase;font-size:20px;line-height:1}
+.meal .slot{font-weight:600;font-size:12px;letter-spacing:.08em;text-transform:uppercase;color:var(--red)}
+.meal h3{margin:4px 0 6px;font-size:24px}
+.meal .mm{color:var(--grey);font-size:14px}
+.meal ul{list-style:none;margin-top:10px;columns:2;column-gap:24px}
+.meal li{padding:3px 0;break-inside:avoid;font-size:15px}
+.meal li b{font-weight:600;margin-right:4px}
+.meal details{margin-top:10px}
+.meal summary{cursor:pointer;font-weight:600;font-size:15px}
+.meal ol{margin:8px 0 0 20px;font-size:15px}
+.meal ol li{padding:2px 0}
+@media(max-width:640px){.meal{grid-template-columns:1fr}.meal ul{columns:1}}
+.shop{background:#fff;border:1px solid var(--line);padding:22px;margin:30px 0}
+.shop h2{margin-bottom:6px}
+.shop .grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:8px 28px;margin-top:16px}
+.shop h4{font-size:13px;text-transform:uppercase;letter-spacing:.06em;color:var(--grey);margin:12px 0 4px}
+.shop label{display:flex;gap:10px;align-items:flex-start;padding:5px 0;border-bottom:1px solid var(--soft);font-size:15px;cursor:pointer}
+.shop input{width:18px;height:18px;margin-top:3px;accent-color:#000;flex-shrink:0}
+.shop label.done span{text-decoration:line-through;color:var(--grey)}
+.shop .q{margin-left:auto;font-weight:600;white-space:nowrap;padding-left:10px}
+footer{padding:40px 0 60px;color:var(--grey);font-size:14px}
+.preview{background:var(--red);color:#fff;text-align:center;font-weight:600;font-size:14px;padding:8px}
+.center{text-align:center;padding:80px 20px}
+.spinner{width:28px;height:28px;border:3px solid var(--line);border-top-color:#000;border-radius:50%;animation:spin .8s linear infinite;margin:80px auto}
+@keyframes spin{to{transform:rotate(360deg)}}
+@media print{
+  @page{size:A4;margin:12mm}
+  body{background:#fff;font-size:12px}
+  .nav .btn,.tabs,.noprint,.preview{display:none!important}
+  .nav{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .hero{padding:18px 0 8px}
+  h1{font-size:40px}
+  .day,.shop,.stat,.msg{border-color:#ccc}
+  .day{break-inside:auto}
+  .meal{grid-template-columns:110px minmax(0,1fr);gap:12px;padding:10px 14px;break-inside:avoid}
+  .meal h3{font-size:17px}
+  .meal li,.meal ol{font-size:11px}
+  .meal details>*{display:block}
+  .meal details summary{display:none}
+  .shop{break-before:page}
+  .shop input{display:none}
+  .week-block{display:block!important}
+  .week-block+.week-block{break-before:page}
+}
+</style>
+</head>
+<body>
+<div id="root"><div class="spinner"></div></div>
+<script src="calc.js?v=1"></script>
+<script src="store.js?v=1"></script>
+<script>
+(function () {
+  'use strict';
+  const C = window.Calc, DB = window.Store, root = document.getElementById('root');
+  const esc = s => String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  const q = new URLSearchParams(location.search);
+  const fail = msg => { root.innerHTML = `<header class="nav"><div class="bar"><img src="logo.png" alt="RTB"><span>Nutrition</span></div></header><div class="center"><h2>${esc(msg)}</h2><p style="color:#797979;margin-top:12px">If you think this is wrong, message Coach Liz.</p></div>`; };
+
+  async function load() {
+    if (q.get('t')) {
+      const d = await DB.sharedPlan(q.get('t'));
+      if (!d) return null;
+      return { plan: d.plan, first: d.first_name, recipes: d.recipes, preview: false };
+    }
+    if (q.get('id')) {
+      const user = await DB.user();
+      if (!user) { location.href = 'index.html'; return null; }
+      const plans = await DB.list('plans'); const plan = plans.find(p => p.id === q.get('id'));
+      if (!plan) return null;
+      const [recipes, clients] = await Promise.all([DB.list('recipes'), DB.list('clients')]);
+      const c = clients.find(x => x.id === plan.client_id);
+      return { plan, first: c ? c.full_name.split(' ')[0] : '', recipes, preview: true, shared: !!plan.shared_at };
+    }
+    return null;
+  }
+
+  function render(d) {
+    const P = C.normalisePlan(d.plan), T = P.targets || {};
+    const R = new Map(d.recipes.map(r => [r.id, r]));
+    const rb = id => R.get(id);
+    const multiWeek = P.weeks > 1;
+    let week = 1;
+    const key = 'rtbn-shop-' + (q.get('t') || q.get('id'));
+    let ticks = {}; try { ticks = JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { ticks = {}; }
+    const dayTitle = day => P.days_per_week > 1 ? `Day ${day.day}` : 'Every day';
+    const dayNote = P.days_per_week === 1 ? 'Eat this every day of the week.' : P.days_per_week === 7 ? '' : `Rotate these ${P.days_per_week} days through the week.`;
+    const amount = (ing, r, s) => C.amountText(ing, C.factorFor(r, s.servings));
+
+    const mealHtml = s => {
+      const r = s.recipe_id && rb(s.recipe_id);
+      if (!r) return '';
+      const m = C.slotMacros(r, s.servings);
+      const macro = [r.kcal != null && `${Math.round(m.kcal)} kcal`, r.protein != null && `Protein ${Math.round(m.protein)}g`, r.carbs != null && `Carbs ${Math.round(m.carbs)}g`, r.fat != null && `Fat ${Math.round(m.fat)}g`].filter(Boolean).join(' · ');
+      const ings = (r.ingredients || []).filter(i => i.name);
+      return `<div class="meal"><div class="ph">${r.photo_url ? `<img src="${esc(r.photo_url)}" alt="" loading="lazy">` : `<div class="noph">${esc(r.name)}</div>`}</div>
+        <div><div class="slot">${esc(s.slot)}</div><h3>${esc(r.name)}</h3><div class="mm">${macro}</div>
+        ${ings.length ? `<ul>${ings.map(i => { const a = amount(i, r, s); return `<li>${a ? `<b>${esc(a)}</b>` : ''}${esc(i.name)}${i.note ? `, ${esc(i.note)}` : ''}</li>`; }).join('')}</ul>` : ''}
+        ${(r.method || []).length ? `<details><summary>How to make it</summary><ol>${r.method.map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>` : ''}</div></div>`;
+    };
+    const dayHtml = day => {
+      const t = C.dayTotals(day, rb);
+      if (!t.count) return '';
+      return `<section class="day"><header><h2>${esc(day.label || dayTitle(day))}</h2><span class="tot">${Math.round(t.kcal)} kcal · Protein ${Math.round(t.protein)}g · Carbs ${Math.round(t.carbs)}g · Fat ${Math.round(t.fat)}g</span></header>${day.meals.map(mealHtml).join('')}</section>`;
+    };
+    const shopHtml = w => {
+      const groups = C.shoppingList(P, rb, w);
+      if (!groups.length) return '';
+      return `<section class="shop"><h2>Shopping list${multiWeek ? ' · Week ' + w : ''}</h2><p style="color:#797979">Enough for 7 days. Tick things off as you shop.</p><div class="grid">${groups.map(g => `<div><h4>${esc(g.aisle)}</h4>${g.items.map(it => { const id = w + '|' + it.name + '|' + it.unit; return `<label class="${ticks[id] ? 'done' : ''}"><input type="checkbox" data-tick="${esc(id)}" ${ticks[id] ? 'checked' : ''}><span>${esc(it.name)}</span><span class="q">${esc(it.text)}</span></label>`; }).join('')}</div>`).join('')}</div></section>`;
+    };
+    const weekHtml = w => `<div class="week-block" data-week="${w}" style="${w === week ? '' : 'display:none'}">${multiWeek ? `<h2 style="margin:10px 0 14px">Week ${w}</h2>` : ''}${dayNote ? `<p style="color:#797979;margin:-4px 0 14px">${dayNote}</p>` : ''}${P.days.filter(x => x.week === w).map(dayHtml).join('') || '<p style="color:#797979">No meals for this week yet.</p>'}${shopHtml(w)}</div>`;
+
+    document.title = (d.first ? d.first + "'s" : 'Your') + ' RTB Nutrition Plan';
+    root.innerHTML = `${d.preview ? `<div class="preview">Coach preview. ${d.shared ? 'This plan is shared with the member.' : 'This plan is not shared yet. Use Share with member in the dashboard.'}</div>` : ''}
+      <header class="nav"><div class="bar"><img src="logo.png" alt="RTB"><span>Nutrition</span><span class="sp"></span><button class="btn" id="pr">Print or save PDF</button></div></header>
+      <div class="wrap"><div class="hero"><div class="label">Coach Liz Domenico · RTB Nutrition</div><h1>${d.first ? esc(d.first) + "'s plan" : esc(P.name)}</h1>
+        <p>Built for your numbers. Hit your protein every day, keep the portions as written, and message Liz if a meal is not working for you.</p>
+        ${P.member_message ? `<div class="msg"><b>From Liz</b>${esc(P.member_message)}</div>` : ''}
+        ${T.kcal ? `<div class="stats"><div class="stat"><b>${Math.round(T.kcal)}</b><span>Calories a day</span></div><div class="stat"><b>${Math.round(T.protein || 0)}g</b><span>Protein</span></div><div class="stat"><b>${Math.round(T.carbs || 0)}g</b><span>Carbs</span></div><div class="stat"><b>${Math.round(T.fat || 0)}g</b><span>Fat</span></div></div>` : ''}</div>
+        ${multiWeek ? `<div class="tabs" id="tabs">${Array.from({ length: P.weeks }, (_, i) => `<button data-w="${i + 1}" class="${i === 0 ? 'on' : ''}">Week ${i + 1}</button>`).join('')}</div>` : ''}
+        <div id="weeks">${Array.from({ length: P.weeks }, (_, i) => weekHtml(i + 1)).join('')}</div>
+        <footer>RTB Gym · Windsor and Chelsea Heights · Plan by Coach Liz Domenico${P.updated_at ? ' · Updated ' + new Date(P.updated_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</footer></div>`;
+    document.getElementById('pr').onclick = () => {
+      if (multiWeek && !confirm('Print every week? Press Cancel to print only week ' + week + '.')) { document.body.classList.add('one'); document.querySelectorAll('.week-block').forEach(b => { b.style.display = +b.dataset.week === week ? '' : 'none'; b.classList.toggle('noprint', +b.dataset.week !== week); }); }
+      else document.querySelectorAll('.week-block').forEach(b => b.classList.remove('noprint'));
+      window.print();
+    };
+    const tabs = document.getElementById('tabs');
+    if (tabs) tabs.onclick = e => { const b = e.target.closest('button'); if (!b) return; week = +b.dataset.w; tabs.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); document.querySelectorAll('.week-block').forEach(x => { x.style.display = +x.dataset.week === week ? '' : 'none'; }); };
+    root.addEventListener('change', e => {
+      const t = e.target.closest('[data-tick]'); if (!t) return;
+      ticks[t.dataset.tick] = t.checked; t.parentElement.classList.toggle('done', t.checked);
+      try { localStorage.setItem(key, JSON.stringify(ticks)); } catch (err) { /* private mode */ }
+    });
+  }
+
+  load().then(d => d ? render(d) : fail('This plan link is not working')).catch(e => { console.error(e); fail(DB.friendly(e)); });
+})();
+</script>
+</body>
+</html>
