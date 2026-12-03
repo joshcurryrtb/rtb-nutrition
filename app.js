@@ -966,7 +966,7 @@
     if (!f) return;
     const r = f.recipe_id && recipeById(f.recipe_id);
     const m = modal(f.name, `<div class="doc-view" id="mdv" style="max-height:60vh;overflow:auto;border:1px solid var(--line)"><div class="spinner"></div></div>
-      <label class="field" style="margin-top:12px"><span>Notes</span><input id="fn" value="${esc(f.notes || '')}" placeholder="e.g. Olga week 3, Liz's MFP"></label>
+      <label class="field" style="margin-top:12px"><span>Notes</span><input id="fn" value="${esc(f.notes || '')}" placeholder="e.g. Phase 1 week 3, from MyFitnessPal"></label>
       <label class="field" style="margin-top:10px"><span>Linked recipe</span><select id="fr"><option value="">None</option>${S.recipes.slice().sort((a, b) => a.name.localeCompare(b.name)).map(x => `<option value="${x.id}" ${x.id === f.recipe_id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select></label>
       <div class="row" style="margin-top:16px">${r ? `<a class="btn" href="#/recipe/${r.id}?file=${f.id}">Open the recipe</a>` : `<a class="btn" href="#/recipe/new?file=${f.id}">Make a recipe from this</a>`}<button class="btn ghost" id="fo">Open full size</button><span class="grow"></span><button class="btn danger sm" id="fd">Delete file</button></div>`, { wide: true });
     showDoc(f, $('#mdv', m.el));
