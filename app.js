@@ -525,7 +525,7 @@
     const T = P.targets;
     shell('plans', `
       <a class="back" href="${P.client_id ? '#/member/' + P.client_id : '#/plans?tab=templates'}">${P.client_id ? esc((clientById(P.client_id) || {}).full_name || 'Member') : 'Templates'}</a>
-      <div class="pagehead"><div class="grow"><input id="pname" value="${esc(P.name)}" style="font-family:Anton;font-size:clamp(28px,4vw,44px);text-transform:uppercase;border:0;background:transparent;padding:0;min-height:0" aria-label="Plan name"></div>
+      <div class="pagehead"><div class="grow"><input id="pname" value="${esc(P.name)}" style="font-family:Anton;font-size:clamp(24px,3vw,38px);width:100%;text-transform:uppercase;border:0;background:transparent;padding:0;min-height:0" aria-label="Plan name"></div>
         <button class="btn ghost" id="ptpl">Save as template</button><button class="btn ghost" id="pview">Member view / PDF</button><button class="btn" id="pshare">${P.shared_at ? 'Shared ✓' : 'Share with member'}</button></div>
       <div class="card">
         <div class="grid g2">
