@@ -479,6 +479,7 @@
       <div class="fields">
         <label class="field"><span>Who is it for?</span><select id="nc"><option value="">No member yet (make a template)</option>${clients.map(c => `<option value="${c.id}" ${c.id === pre.client_id ? 'selected' : ''}>${esc(c.full_name)}${c.is_test ? ' (test)' : ''}</option>`).join('')}</select></label>
         <div class="field"><span>Start from</span><select id="nt"><option value="">A blank plan</option>${templates.map(t => `<option value="${t.id}">Template: ${esc(t.name)}</option>`).join('')}</select><small>Starting from a template copies its meals. You can change anything after.</small></div>
+        <div class="field"><span>Plan type</span><select id="nwave"><option value="">Once off plan</option><option value="1">Liz's wave loading (16 weeks)</option></select><small id="nwh" style="display:none">Week 1 at maintenance, calories come down each week to week 8, week 9 back up to maintenance, then down again to week 16.</small></div>
         <div class="grid g3" id="nsetup">
           <label class="field"><span>Weeks</span><select id="nw">${[1, 2, 3, 4, 6, 8, 12, 16].map(n => `<option ${n === 1 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
           <label class="field"><span>Different days a week</span><select id="nd">${[1, 2, 3, 4, 5, 6, 7].map(n => `<option ${n === 1 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -494,22 +495,44 @@
       if (lc && lc.answers && lc.answers.meals_per_day) $('#nm', m.el).value = String(lc.answers.meals_per_day);
       $('#nsetup', m.el).style.display = $('#nt', m.el).value ? 'none' : '';
       $('#nn', m.el).value = nameFor();
+      const wv = !!$('#nwave', m.el).value;
+      $('#nwh', m.el).style.display = wv ? '' : 'none';
+      if (wv) $('#nw', m.el).value = '16';
+      $('#nw', m.el).disabled = wv;
     };
+    $('#nwave', m.el).onchange = sync;
     $('#nc', m.el).onchange = sync; $('#nt', m.el).onchange = sync; sync();
     $('#ngo', m.el).onclick = async () => {
       const cid = $('#nc', m.el).value || null, tpl = byId(S.plans, $('#nt', m.el).value);
       const lc = cid ? (pre.consult_id ? byId(S.consults, pre.consult_id) : latestConsult(cid)) : null;
       let p = tpl ? { weeks: tpl.weeks, days_per_week: tpl.days_per_week, meals_per_day: tpl.meals_per_day, meal_names: clone(tpl.meal_names), days: clone(tpl.days), notes: tpl.notes, member_message: tpl.member_message, targets: clone(tpl.targets || {}) }
         : { weeks: +$('#nw', m.el).value, days_per_week: +$('#nd', m.el).value, meals_per_day: +$('#nm', m.el).value };
+      const wantWave = !!$('#nwave', m.el).value;
+      if (wantWave && p.weeks < 16) p.weeks = 16;
       p = C.normalisePlan(p);
       Object.assign(p, { name: $('#nn', m.el).value.trim() || nameFor(), client_id: cid, consult_id: lc ? lc.id : null, is_template: !cid });
+      const tw = p.targets && p.targets.wave;
       if (lc) p.targets = { kcal: lc.target_kcal, protein: lc.protein_g, carbs: lc.carbs_g, fat: lc.fat_g };
+      if (wantWave || (tw && tw.on)) p.targets.wave = newWave(p.targets, lc, tw);
       try {
         const row = await guard('Could not create the plan', () => DB.insert('plans', p));
         S.plans.unshift(row); m.close(); go('#/plan/' + row.id);
       } catch (e) { /* toast shown */ }
     };
   }
+
+  /** Starting numbers for Liz's wave: maintenance from the consult, 100 kcal off each week. */
+  function newWave(T, lc, old) {
+    old = old || {};
+    return {
+      on: true,
+      maintenance: (lc && num(lc.maintenance)) || num(old.maintenance) || num(T.kcal) || null,
+      drop: num(old.drop) ?? 100,
+      fat_pct: num(old.fat_pct) ?? (num(T.kcal) && num(T.fat) ? Math.round(T.fat * 9 / T.kcal * 100) : 25),
+      start: lc ? '' : (old.start || ''),
+    };
+  }
+  const commas = v => v == null ? '' : Math.round(v).toLocaleString('en-AU');
 
   // ---------- plan builder ----------
   function pagePlan(id) {
@@ -530,10 +553,11 @@
       <div class="card">
         <div class="grid g2">
           <label class="field"><span>Member</span><select id="pcl"><option value="">No member (template)</option>${clients.map(c => `<option value="${c.id}" ${c.id === P.client_id ? 'selected' : ''}>${esc(c.full_name)}</option>`).join('')}</select></label>
-          <div class="field"><span>Daily targets</span><div class="macin">
+          <div class="field"><span id="tlabel">Daily targets</span><div class="macin">
             ${[['kcal', 'Calories'], ['protein', 'Protein g'], ['carbs', 'Carbs g'], ['fat', 'Fat g']].map(([k, l]) => `<label class="field"><small>${l}</small><input data-t="${k}" inputmode="decimal" value="${esc(T[k] == null ? '' : Math.round(T[k]))}"></label>`).join('')}
           </div><button class="btn link small" id="pfill" style="align-self:flex-start">Use the member's latest consult numbers</button></div>
         </div>
+        <div class="wave" id="wavebox"></div>
         <details style="margin-top:12px"><summary style="cursor:pointer;font-weight:600">Plan setup: ${P.weeks} week${P.weeks > 1 ? 's' : ''}, ${P.days_per_week} different day${P.days_per_week > 1 ? 's' : ''} a week, ${P.meals_per_day} meals a day</summary>
           <div class="setup" style="margin-top:12px">
             <label class="field"><span>Weeks</span><select id="sw">${Array.from({ length: 16 }, (_, i) => i + 1).map(n => `<option ${n === P.weeks ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
@@ -562,15 +586,68 @@
       if (lc && !num(T.kcal)) fillTargets(lc);
       changed(true);
     };
-    $$('[data-t]').forEach(i => i.oninput = () => { T[i.dataset.t] = num(i.value); save(); drawTotalsOnly(); });
+    $$('[data-t]').forEach(i => i.oninput = () => { T[i.dataset.t] = num(i.value); save(); drawTotalsOnly(); if (C.waveOf(P)) { showTargets(); drawWeeks(); } });
+    const WT = w => C.weekTargets(P, w);
+    // With the wave on, calories, carbs and fat follow the week. Only protein is typed in.
+    function showTargets() {
+      const wv = C.waveOf(P), t = wv ? WT(week) : T;
+      $('#tlabel').textContent = wv ? `Daily targets · Week ${week}` : 'Daily targets';
+      $$('[data-t]').forEach(i => {
+        const k = i.dataset.t, lock = !!wv && k !== 'protein';
+        if (document.activeElement !== i) i.value = t[k] == null ? '' : Math.round(t[k]);
+        i.disabled = lock; i.title = lock ? 'Set by the wave. Change maintenance or the weekly drop below.' : '';
+      });
+    }
     function fillTargets(lc) {
       Object.assign(T, { kcal: lc.target_kcal, protein: lc.protein_g, carbs: lc.carbs_g, fat: lc.fat_g });
-      $$('[data-t]').forEach(i => { i.value = T[i.dataset.t] == null ? '' : Math.round(T[i.dataset.t]); });
+      if (T.wave && num(lc.maintenance)) T.wave.maintenance = num(lc.maintenance);
+      showTargets(); drawWave();
+    }
+    function drawWave() {
+      const w = T.wave || {}, on = !!w.on;
+      $('#wavebox').innerHTML = `
+        <label class="switch"><input type="checkbox" id="wvon" ${on ? 'checked' : ''}><i></i><span><b>Liz's wave loading</b><small>${on ? 'On. Week 1 at maintenance, down each week to week 8, back to maintenance in week 9, then down again.' : 'Off. This is a once off plan with the same targets every week.'}</small></span></label>
+        ${on ? `<div class="wavein">
+          <label class="field"><small>Maintenance calories</small><input id="wvm" inputmode="decimal" value="${esc(w.maintenance == null ? '' : Math.round(w.maintenance))}"></label>
+          <label class="field"><small>Drop each week (kcal)</small><input id="wvd" inputmode="decimal" value="${esc(w.drop == null ? '' : w.drop)}"></label>
+          <label class="field"><small>Fat, % of calories</small><input id="wvf" inputmode="decimal" value="${esc(w.fat_pct == null ? '' : w.fat_pct)}"></label>
+          <label class="field"><small>Week 1 starts (blank = the day you send it)</small><input id="wvs" type="date" value="${esc(w.start || '')}"></label>
+        </div><div class="wavechips" id="wvc"></div>` : ''}`;
+      $('#wvon').onchange = e => toggleWave(e.target.checked);
+      if (!on) return;
+      const bind = (id, key, cast) => { $(id).oninput = e => { w[key] = cast(e.target.value); save(); drawChips(); showTargets(); drawWeeks(); drawTotalsOnly(); }; };
+      bind('#wvm', 'maintenance', num); bind('#wvd', 'drop', num); bind('#wvf', 'fat_pct', num); bind('#wvs', 'start', v => v || '');
+      drawChips();
+    }
+    function drawChips() {
+      const el = $('#wvc'); if (!el) return;
+      const wv = C.waveOf(P);
+      el.innerHTML = wv ? Array.from({ length: P.weeks }, (_, i) => i + 1).map(n => `<button data-wc="${n}" class="${(n - 1) % 8 === 0 ? 'mnt' : ''} ${n === week ? 'on' : ''}"><span>Wk ${n}</span><b>${commas(C.waveKcal(wv, n))}</b></button>`).join('') + (P.weeks < 9 ? '<p class="muted small" style="flex-basis:100%">The full wave is 16 weeks. Add weeks in Plan setup to see the week 9 reset.</p>' : '')
+        : '<p class="muted small">Type the maintenance calories to see every week.</p>';
+      $$('[data-wc]', el).forEach(b => b.onclick = () => { week = +b.dataset.wc; drawWeeks(); drawDays(); });
+    }
+    function toggleWave(on) {
+      if (!on) { if (T.wave) T.wave.on = false; drawWave(); showTargets(); drawWeeks(); changed(true); return toast('Wave off. Every week now uses the same daily targets.'); }
+      const lc = P.client_id && latestConsult(P.client_id);
+      T.wave = newWave(T, lc, T.wave);
+      let grew = false, filled = 0;
+      if (P.weeks < 16) {
+        P.weeks = 16; $('#sw').value = '16'; C.normalisePlan(P); grew = true;
+        // new weeks start as a copy of week 1 so there is something to scale
+        P.days.filter(d => d.week > 1 && !d.meals.some(s => s.recipe_id)).forEach(d => {
+          const s = P.days.find(x => x.week === 1 && x.day === d.day);
+          if (s && s.meals.some(x => x.recipe_id)) { d.meals = clone(s.meals); d.label = s.label; filled++; }
+        });
+      }
+      let scaled = 0;
+      if (C.waveOf(P)) P.days.forEach(d => { const r = C.scaleDay(d, recipeById, WT(d.week)); if (r.ok) { rematchAlts(d); scaled++; } });
+      drawWave(); showTargets(); drawWeeks(); changed(true);
+      toast(!C.waveOf(P) ? 'Wave on. Type the maintenance calories to set every week.' : `Wave on${grew ? ', plan is now 16 weeks' : ''}.${filled ? ' Week 1 meals copied into the new weeks.' : ''}${scaled ? ' Portions scaled to each week.' : ''}`);
     }
     $('#pfill').onclick = () => {
       const lc = P.client_id && latestConsult(P.client_id);
       if (!lc) return toast(P.client_id ? 'This member has no consult yet.' : 'Pick a member first.', { err: true });
-      fillTargets(lc); P.consult_id = lc.id; changed(true); toast(`Targets set from the consult on ${fmtDate(lc.consult_date)}.`);
+      fillTargets(lc); P.consult_id = lc.id; drawWeeks(); changed(true); toast(`Targets set from the consult on ${fmtDate(lc.consult_date)}.`);
     };
     const setup = () => { P.weeks = +$('#sw').value; P.days_per_week = +$('#sd').value; P.meals_per_day = +$('#sm').value; C.normalisePlan(P); if (week > P.weeks) week = P.weeks; $('#mnames').innerHTML = P.meal_names.map((n, i) => `<input data-mn="${i}" value="${esc(n)}" style="width:140px">`).join(''); bindNames(); changed(true); drawWeeks(); };
     $('#sw').onchange = setup; $('#sd').onchange = setup; $('#sm').onchange = setup;
@@ -580,14 +657,16 @@
     $('#pnotes').oninput = e => { P.notes = e.target.value; save(); };
 
     function drawWeeks() {
-      $('#wt').innerHTML = P.weeks > 1 ? Array.from({ length: P.weeks }, (_, i) => `<button data-w="${i + 1}" class="${i + 1 === week ? 'on' : ''}">Week ${i + 1}</button>`).join('') : '';
+      const wv = C.waveOf(P);
+      $('#wt').innerHTML = P.weeks > 1 ? Array.from({ length: P.weeks }, (_, i) => `<button data-w="${i + 1}" class="${i + 1 === week ? 'on' : ''}">Week ${i + 1}${wv ? `<small> · ${commas(C.waveKcal(wv, i + 1))}</small>` : ''}</button>`).join('') : '';
+      showTargets(); drawChips();
       $$('#wt button').forEach(b => b.onclick = () => { week = +b.dataset.w; drawWeeks(); drawDays(); });
       $('#cpw').style.display = P.weeks > 1 ? '' : 'none';
       $('#scall').style.display = P.weeks > 1 || P.days_per_week > 1 ? '' : 'none';
     }
     const dayTitle = d => P.weeks > 1 ? (P.days_per_week > 1 ? `Week ${d.week} · Day ${d.day}` : `Week ${d.week}`) : (P.days_per_week > 1 ? `Day ${d.day}` : 'Every day');
     function totalsHtml(d) {
-      const t = C.dayTotals(d, recipeById);
+      const t = C.dayTotals(d, recipeById), T = WT(d.week);
       const L = { kcal: ['kcal', ''], protein: ['Protein', 'g'], carbs: ['Carbs', 'g'], fat: ['Fat', 'g'] };
       return `<div class="macros">${C.MACROS.map(k => { const st = C.status(t[k], num(T[k]), k); return `<div class="mac ${st}" title="${st === 'on' ? 'On target' : st === 'under' ? 'Under target' : st === 'over' ? 'Over target' : 'No target set'}"><span>${L[k][0]}</span><b>${Math.round(t[k])}${L[k][1]}${num(T[k]) ? `<small style="font-weight:500"> / ${Math.round(T[k])}</small>` : ''}</b></div>`; }).join('')}</div>${t.missing ? '<div class="small" style="margin-top:6px;color:var(--amber)">Some meals are missing carbs or fat, so totals are short. Fill them in on the recipe.</div>' : ''}`;
     }
@@ -649,7 +728,7 @@
         toast('Removed.', { undo: async () => { d.meals = before; changed(true); } });
       });
       $$('[data-scale]').forEach(b => b.onclick = () => {
-        const r = C.scaleDay(days[+b.dataset.scale], recipeById, T);
+        const r = C.scaleDay(days[+b.dataset.scale], recipeById, WT(days[+b.dataset.scale].week));
         if (!r.ok) return toast(r.reason, { err: true });
         rematchAlts(days[+b.dataset.scale]);
         changed(true); toast('Portions scaled. Lock any meal you want to keep as is, then scale again.');
@@ -718,7 +797,7 @@
     };
     const scaleMany = days => {
       const before = clone(P.days); let n = 0, why = '';
-      days.forEach(d => { const r = C.scaleDay(d, recipeById, T); if (r.ok) n++; else why = r.reason; });
+      days.forEach(d => { const r = C.scaleDay(d, recipeById, WT(d.week)); if (r.ok) { rematchAlts(d); n++; } else why = r.reason; });
       if (!n) return toast(why || 'Nothing to scale.', { err: true });
       changed(true); toast(`Scaled ${n} day${n > 1 ? 's' : ''}.`, { undo: async () => { P.days = before; changed(true); } });
     };
@@ -748,7 +827,7 @@
     $('#pview').onclick = async () => { await save.now(); window.open(baseUrl() + 'plan.html?id=' + P.id + (DB.mode === 'practice' ? '&practice=1' : ''), '_blank'); };
     $('#pshare').onclick = () => shareModal(P, save);
 
-    drawWeeks(); drawDays(); drawLib();
+    drawWave(); drawWeeks(); drawDays(); drawLib();
   }
 
   function shareModal(P, save) {

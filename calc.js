@@ -305,7 +305,22 @@
     return p;
   }
 
-  const api = { ACTIVITY, GOALS, PER_TRAINING_DAY, MACROS, bmr, numbers, slotMacros, dayTotals, status, scaleDay, niceQty, amountText, factorFor, shoppingList, aisleFor, ingredientGrams, matchFood, recipeFromIngredients, normalisePlan, DEFAULT_MEALS, normName };
+  // ---------- Liz's wave loading ----------
+  // Week 1 sits at maintenance, calories drop by `drop` each week to week 8, week 9 goes back to
+  // maintenance, then down again. Stored on the plan as targets.wave = {on, maintenance, drop, fat_pct, start}.
+  function waveOf(p) { const w = p && p.targets && p.targets.wave; return w && w.on && num(w.maintenance) ? w : null; }
+  function waveKcal(w, week) { return Math.max(0, Math.round(num(w.maintenance) - ((week - 1) % 8) * (num(w.drop) || 0))); }
+  /** The daily targets for one week. Protein holds, fat stays the same share of calories, carbs take the rest. */
+  function weekTargets(p, week) {
+    const T = (p && p.targets) || {}; const w = waveOf(p);
+    if (!w) return T;
+    const kcal = waveKcal(w, week), protein = num(T.protein);
+    const fat = Math.round(kcal * (num(w.fat_pct) ?? 25) / 100 / KCAL.fat);
+    const carbs = protein == null ? null : Math.max(0, Math.round((kcal - protein * 4 - fat * 9) / 4));
+    return { kcal, protein, carbs, fat };
+  }
+
+  const api = { waveOf, waveKcal, weekTargets, ACTIVITY, GOALS, PER_TRAINING_DAY, MACROS, bmr, numbers, slotMacros, dayTotals, status, scaleDay, niceQty, amountText, factorFor, shoppingList, aisleFor, ingredientGrams, matchFood, recipeFromIngredients, normalisePlan, DEFAULT_MEALS, normName };
   if (typeof module !== 'undefined' && module.exports) module.exports = api;
   root.Calc = api;
 })(typeof window !== 'undefined' ? window : globalThis);

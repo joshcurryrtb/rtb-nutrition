@@ -95,7 +95,7 @@ footer{padding:40px 0 60px;color:var(--grey);font-size:14px}
 </head>
 <body>
 <div id="root"><div class="spinner"></div></div>
-<script src="calc.js?v=4"></script>
+<script src="calc.js?v=5"></script>
 <script src="store.js?v=2"></script>
 <script>
 (function () {
@@ -131,6 +131,8 @@ footer{padding:40px 0 60px;color:var(--grey);font-size:14px}
     let week = 1;
     const key = 'rtbn-shop-' + (q.get('t') || q.get('id'));
     let ticks = {}; try { ticks = JSON.parse(localStorage.getItem(key)) || {}; } catch (e) { ticks = {}; }
+    const wave = C.waveOf(P);
+    const statsHtml = w => { const t = C.weekTargets(P, w); return t.kcal ? `<div class="stats"><div class="stat"><b>${Math.round(t.kcal)}</b><span>Calories a day${wave ? ' · week ' + w : ''}</span></div><div class="stat"><b>${Math.round(t.protein || 0)}g</b><span>Protein</span></div><div class="stat"><b>${Math.round(t.carbs || 0)}g</b><span>Carbs</span></div><div class="stat"><b>${Math.round(t.fat || 0)}g</b><span>Fat</span></div></div>${wave ? `<p style="color:#797979;margin-top:10px">Your calories move in a wave. Week 1${P.weeks >= 9 ? ' and week 9 are' : ' is'} at maintenance, then they come down a little each week.</p>` : ''}` : ''; };
     const dayTitle = day => P.days_per_week > 1 ? `Day ${day.day}` : 'Every day';
     const dayNote = P.days_per_week === 1 ? 'Eat this every day of the week.' : P.days_per_week === 7 ? '' : `Rotate these ${P.days_per_week} days through the week.`;
     const amount = (ing, r, s) => C.amountText(ing, C.factorFor(r, s.servings));
@@ -165,7 +167,7 @@ footer{padding:40px 0 60px;color:var(--grey);font-size:14px}
       <div class="wrap"><div class="hero"><div class="label">Coach Liz Domenico · RTB Nutrition</div><h1>${d.first ? esc(d.first) + "'s plan" : esc(P.name)}</h1>
         <p>Built for your numbers. Hit your protein every day, keep the portions as written, and message Liz if a meal is not working for you.</p>
         ${P.member_message ? `<div class="msg"><b>From Liz</b>${esc(P.member_message)}</div>` : ''}
-        ${T.kcal ? `<div class="stats"><div class="stat"><b>${Math.round(T.kcal)}</b><span>Calories a day</span></div><div class="stat"><b>${Math.round(T.protein || 0)}g</b><span>Protein</span></div><div class="stat"><b>${Math.round(T.carbs || 0)}g</b><span>Carbs</span></div><div class="stat"><b>${Math.round(T.fat || 0)}g</b><span>Fat</span></div></div>` : ''}</div>
+        <div id="stats">${statsHtml(week)}</div></div>
         ${multiWeek ? `<div class="tabs" id="tabs">${Array.from({ length: P.weeks }, (_, i) => `<button data-w="${i + 1}" class="${i === 0 ? 'on' : ''}">Week ${i + 1}</button>`).join('')}</div>` : ''}
         <div id="weeks">${Array.from({ length: P.weeks }, (_, i) => weekHtml(i + 1)).join('')}</div>
         <footer>RTB Gym · Windsor and Chelsea Heights · Plan by Coach Liz Domenico${P.updated_at ? ' · Updated ' + new Date(P.updated_at).toLocaleDateString('en-AU', { day: 'numeric', month: 'short', year: 'numeric' }) : ''}</footer></div>`;
@@ -175,7 +177,7 @@ footer{padding:40px 0 60px;color:var(--grey);font-size:14px}
       window.print();
     };
     const tabs = document.getElementById('tabs');
-    if (tabs) tabs.onclick = e => { const b = e.target.closest('button'); if (!b) return; week = +b.dataset.w; tabs.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); document.querySelectorAll('.week-block').forEach(x => { x.style.display = +x.dataset.week === week ? '' : 'none'; }); };
+    if (tabs) tabs.onclick = e => { const b = e.target.closest('button'); if (!b) return; week = +b.dataset.w; document.getElementById('stats').innerHTML = statsHtml(week); tabs.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b)); document.querySelectorAll('.week-block').forEach(x => { x.style.display = +x.dataset.week === week ? '' : 'none'; }); };
     root.addEventListener('change', e => {
       const t = e.target.closest('[data-tick]'); if (!t) return;
       ticks[t.dataset.tick] = t.checked; t.parentElement.classList.toggle('done', t.checked);
