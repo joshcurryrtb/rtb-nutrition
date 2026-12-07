@@ -95,7 +95,7 @@ footer{padding:40px 0 60px;color:var(--grey);font-size:14px}
 </head>
 <body>
 <div id="root"><div class="spinner"></div></div>
-<script src="calc.js?v=3"></script>
+<script src="calc.js?v=4"></script>
 <script src="store.js?v=2"></script>
 <script>
 (function () {
@@ -144,7 +144,8 @@ footer{padding:40px 0 60px;color:var(--grey);font-size:14px}
       return `<div class="meal"><div class="ph">${r.photo_url ? `<img src="${esc(r.photo_url)}" alt="" loading="lazy">` : `<div class="noph">${esc(r.name)}</div>`}</div>
         <div><div class="slot">${esc(s.slot)}${s.extra ? ' · with' : ''}</div><h3>${esc(r.name)}</h3><div class="mm">${macro}</div>
         ${ings.length ? `<ul>${ings.map(i => { const a = amount(i, r, s); return `<li>${a ? `<b>${esc(a)}</b>` : ''}${esc(i.name)}${i.note ? `, ${esc(i.note)}` : ''}</li>`; }).join('')}</ul>` : ''}
-        ${(r.method || []).length ? `<details><summary>How to make it</summary><ol>${r.method.map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>` : ''}</div></div>`;
+        ${(r.method || []).length ? `<details><summary>How to make it</summary><ol>${r.method.map(x => `<li>${esc(x)}</li>`).join('')}</ol></details>` : ''}
+        ${(s.alts || []).length ? `<div class="mm" style="margin-top:10px"><b>Or swap it for:</b> ${s.alts.map(a => a.items.map(it => { const x = rb(it.recipe_id); return x ? esc(x.name) + (+it.servings !== 1 ? ' ×' + (+it.servings) : '') : ''; }).filter(Boolean).join(' + ')).filter(Boolean).join(', or ')}</div>` : ''}</div></div>`;
     };
     const dayHtml = day => {
       const t = C.dayTotals(day, rb);

@@ -289,3 +289,21 @@ hr.sep{border:0;border-top:1px solid var(--line);margin:18px 0}
 .kv{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:10px 18px}
 .kv div span{display:block;font-size:12px;color:var(--grey);text-transform:uppercase;letter-spacing:.05em;font-weight:600}
 .kv div b{font-weight:600}
+
+/* swap options under a meal */
+.alt{display:flex;gap:10px;padding:8px 12px;background:#FAFAFA;border-top:1px dashed var(--line)}
+.alt .sl{width:74px;flex-shrink:0;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--grey);padding-top:6px}
+.alt .sl small{display:block;font-weight:500;text-transform:none;letter-spacing:0;font-size:11px;margin-top:2px}
+.altitems{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px}
+.altitem{display:flex;gap:10px;align-items:center}
+.altitem .pic{width:40px;height:40px;flex-shrink:0;background:#111;overflow:hidden}
+.altitem .pic img{width:100%;height:100%;object-fit:cover}
+.altitem .pic .noph{font-size:8px;color:#fff;padding:3px;line-height:1.1}
+.altitem .info{flex:1;min-width:0}
+.altitem .info b{display:block;font-size:14px;font-weight:600;line-height:1.2}
+.altitem .info span{font-size:12px;color:var(--grey)}
+.altmore{border:0;background:none;font-family:inherit;font-size:12px;font-weight:600;color:var(--grey);cursor:pointer;padding:2px 0;text-align:left}
+.altmore:hover{color:var(--ink);text-decoration:underline}
+.slotmore button+button{margin-left:18px}
+.fph{width:44px;height:44px;border:1px dashed #BDBDBD;background:#fff;cursor:pointer;padding:0;font-size:18px;color:var(--grey);overflow:hidden;display:block}
+.fph img{width:100%;height:100%;object-fit:cover;display:block}

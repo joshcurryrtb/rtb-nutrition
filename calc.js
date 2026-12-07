@@ -288,6 +288,11 @@
       const meals = []; let i = 0, keep = false;
       (ex.meals || []).forEach(m => {
         const e = { slot: '', recipe_id: m.recipe_id || null, servings: m.servings == null ? 1 : +m.servings, locked: !!m.locked };
+        // `alts` = up to 2 swap options for the whole meal, each a list of foods. The member picks one in the portal.
+        if (!m.extra && e.recipe_id && Array.isArray(m.alts)) {
+          const alts = m.alts.map(a => ({ items: ((a && a.items) || []).filter(x => x && x.recipe_id).map(x => ({ recipe_id: x.recipe_id, servings: x.servings == null ? 1 : +x.servings })) })).filter(a => a.items.length).slice(0, 2);
+          if (alts.length) e.alts = alts;
+        }
         if (m.extra) { if (keep && e.recipe_id) { e.slot = meals[meals.length - 1].slot; e.extra = true; meals.push(e); } return; }
         if (m.own) { keep = true; e.slot = m.slot || 'Snack'; e.own = true; meals.push(e); return; }
         if (i < p.meals_per_day) { keep = true; e.slot = names[i++]; meals.push(e); } else keep = false;

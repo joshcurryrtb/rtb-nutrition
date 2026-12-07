@@ -526,7 +526,7 @@
     shell('plans', `
       <a class="back" href="${P.client_id ? '#/member/' + P.client_id : '#/plans?tab=templates'}">${P.client_id ? esc((clientById(P.client_id) || {}).full_name || 'Member') : 'Templates'}</a>
       <div class="pagehead"><div class="grow"><input id="pname" value="${esc(P.name)}" style="font-family:Anton;font-size:clamp(24px,3vw,38px);width:100%;text-transform:uppercase;border:0;background:transparent;padding:0;min-height:0" aria-label="Plan name"></div>
-        <button class="btn ghost" id="ptpl">Save as template</button><button class="btn ghost" id="pview">Member view / PDF</button><button class="btn" id="pshare">${P.shared_at ? 'Shared ✓' : 'Share with member'}</button></div>
+        <button class="btn ghost" id="ptpl">Save as template</button><button class="btn ghost" id="pview">Member view / PDF</button><button class="btn" id="pshare">${P.shared_at ? 'Sent ✓' : 'Send to member'}</button></div>
       <div class="card">
         <div class="grid g2">
           <label class="field"><span>Member</span><select id="pcl"><option value="">No member (template)</option>${clients.map(c => `<option value="${c.id}" ${c.id === P.client_id ? 'selected' : ''}>${esc(c.full_name)}</option>`).join('')}</select></label>
@@ -597,18 +597,41 @@
       $('#days').innerHTML = days.map((d, di) => `
         <div class="day"><div class="dh"><h3>${dayTitle(d)}</h3><input data-label="${di}" placeholder="Label, e.g. Training day (optional)" value="${esc(d.label || '')}"></div>
           <div class="tot" data-tot="${di}">${totalsHtml(d)}</div>
-          ${d.meals.map((s, si) => { const r = s.recipe_id ? recipeById(s.recipe_id) : null; const k = `${di}:${si}`; const nx = d.meals[si + 1]; const low = esc(s.slot.toLowerCase());
+          ${d.meals.map((s, si) => { const r = s.recipe_id ? recipeById(s.recipe_id) : null; const k = `${di}:${si}`; const nx = d.meals[si + 1]; const low = esc(s.slot.toLowerCase()); let h = si; while (h > 0 && d.meals[h].extra) h--; const head = d.meals[h];
             return `<div class="slot${s.extra ? ' extra' : ''}${nx && nx.extra ? ' joined' : ''}" data-slot="${k}"><div class="sl">${s.extra ? '' : esc(s.slot)}</div>
             ${s.recipe_id ? (r ? `<div class="pic" data-pick="${k}">${photo(r.photo_url, r.name)}</div><div class="info"><b data-pick="${k}" title="Change this food">${esc(r.name)}</b><span>${macroLine(C.slotMacros(r, s.servings))}</span></div>
               <div class="stepper" title="Portion size"><button data-step="${k}:-1" aria-label="Smaller">−</button><span>×${(+s.servings).toFixed(2).replace(/\.?0+$/, '')}</span><button data-step="${k}:1" aria-label="Bigger">+</button></div>
               <button class="iconbtn ${s.locked ? 'on' : ''}" data-lock="${k}" title="${s.locked ? 'Portion locked. Scaling will not change it' : 'Lock this portion so scaling leaves it alone'}">${s.locked ? '🔒' : '🔓'}</button>
               <button class="iconbtn" data-rm="${k}" title="Remove">✕</button>` : `<div class="info"><b>Recipe deleted</b><span>Pick another meal</span></div><button class="iconbtn" data-rm="${k}">✕</button>`)
-              : `<button class="add" data-pick="${k}">+ Add ${low}</button>${s.own ? `<button class="iconbtn" data-rm="${k}" title="Remove this meal">✕</button>` : ''}`}</div>${s.recipe_id && !(nx && nx.extra) ? `<div class="slotmore" data-more="${k}"><div class="sl"></div><button data-morebtn="${k}">+ Add another food to ${low}</button></div>` : ''}`; }).join('')}
+              : `<button class="add" data-pick="${k}">+ Add ${low}</button>${s.own ? `<button class="iconbtn" data-rm="${k}" title="Remove this meal">✕</button>` : ''}`}</div>${head.recipe_id && !(nx && nx.extra) ? altsHtml(d, di, h) + `<div class="slotmore" data-more="${k}"><div class="sl"></div><button data-morebtn="${k}">+ Add another food to ${low}</button>${(head.alts || []).length < 2 ? `<button data-altadd="${di}:${h}" title="Another choice the member can swipe to in the portal">⇄ Add a swap option</button>` : ''}</div>` : ''}`; }).join('')}
           <div class="addmeal"><button data-addmeal="${di}">+ Add a meal</button></div>
           <div class="df"><button class="btn sm" data-scale="${di}">⚖ Scale to targets</button><button class="btn sm ghost" data-copy="${di}">Copy day…</button><button class="btn sm ghost" data-clear="${di}">Clear</button></div></div>`).join('');
       bindDays(days);
     }
+    // swap options: other choices for a whole meal. The member swipes between them in the portal.
+    const groupKcal = (d, h) => { let k = 0, i = h; do { const r = d.meals[i].recipe_id && recipeById(d.meals[i].recipe_id); if (r && r.kcal != null) k += r.kcal * (+d.meals[i].servings || 1); i++; } while (d.meals[i] && d.meals[i].extra); return k; };
+    const altKcal = a => a.items.reduce((n, it) => { const r = recipeById(it.recipe_id); return n + (r && r.kcal != null ? r.kcal * (+it.servings || 1) : 0); }, 0);
+    const matchServ = (rid, kcal) => { const r = recipeById(rid); if (!r || !r.kcal || !kcal) return 1; return Math.min(2, Math.max(0.5, Math.round(kcal / r.kcal * 4) / 4)); };
+    const rematchAlts = d => d.meals.forEach((s, h) => (s.alts || []).forEach(a => { if (a.items.length === 1) a.items[0].servings = matchServ(a.items[0].recipe_id, groupKcal(d, h)); }));
+    function altsHtml(d, di, h) {
+      const main = groupKcal(d, h);
+      return (d.meals[h].alts || []).map((a, ai) => {
+        const kc = altKcal(a), diff = main ? Math.round(kc - main) : 0;
+        return `<div class="alt"><div class="sl">Swap ${ai + 1}<small>${r0(kc)} kcal${main && Math.abs(diff) >= 15 ? `<br>${diff > 0 ? '+' : '−'}${Math.abs(diff)} vs main` : ''}</small></div><div class="altitems">${a.items.map((it, ii) => {
+          const r = recipeById(it.recipe_id), k = `${di}:${h}:${ai}:${ii}`;
+          return `<div class="altitem"><div class="pic">${r ? photo(r.photo_url, r.name) : ''}</div><div class="info"><b>${esc(r ? r.name : 'Recipe deleted')}</b><span>${r ? macroLine(C.slotMacros(r, it.servings)) : 'Remove it and pick another'}</span></div>
+            <div class="stepper" title="Portion size"><button data-astep="${k}:-1" aria-label="Smaller">−</button><span>×${(+it.servings).toFixed(2).replace(/\.?0+$/, '')}</span><button data-astep="${k}:1" aria-label="Bigger">+</button></div><button class="iconbtn" data-arm="${k}" title="Remove">✕</button></div>`; }).join('')}
+          <button class="altmore" data-aadd="${di}:${h}:${ai}">+ Add another food to this swap</button></div></div>`; }).join('');
+    }
     function bindDays(days) {
+      $$('[data-altadd]').forEach(b => b.onclick = () => { const [di, h] = b.dataset.altadd.split(':').map(Number), d = days[di], head = d.meals[h];
+        pickRecipe(head.slot, rid => { const before = clone(d.meals); head.alts = head.alts || []; head.alts.push({ items: [{ recipe_id: rid, servings: matchServ(rid, groupKcal(d, h)) }] }); changed(true);
+          toast('Swap option added. Its portion is set to match the calories of the main meal.', { undo: async () => { d.meals = before; changed(true); } }); }); });
+      $$('[data-aadd]').forEach(b => b.onclick = () => { const [di, h, ai] = b.dataset.aadd.split(':').map(Number), d = days[di]; pickRecipe(d.meals[h].slot, rid => { d.meals[h].alts[ai].items.push({ recipe_id: rid, servings: 1 }); changed(true); }, true); });
+      $$('[data-astep]').forEach(b => b.onclick = () => { const [di, h, ai, ii, dir] = b.dataset.astep.split(':').map(Number), it = days[di].meals[h].alts[ai].items[ii]; it.servings = Math.max(0.25, Math.round(((+it.servings || 1) + dir * 0.25) * 4) / 4); changed(true); });
+      $$('[data-arm]').forEach(b => b.onclick = () => { const [di, h, ai, ii] = b.dataset.arm.split(':').map(Number), d = days[di], head = d.meals[h], before = clone(d.meals);
+        head.alts[ai].items.splice(ii, 1); if (!head.alts[ai].items.length) head.alts.splice(ai, 1); if (!head.alts.length) delete head.alts; changed(true);
+        toast('Removed.', { undo: async () => { d.meals = before; changed(true); } }); });
       const at = s => { const [di, si] = s.split(':').map(Number); return [days[di], days[di].meals[si]]; };
       $$('[data-label]').forEach(i => i.oninput = () => { days[+i.dataset.label].label = i.value; save(); });
       $$('[data-pick]').forEach(b => b.onclick = () => { const [d, s] = at(b.dataset.pick); pickRecipe(s.slot, rid => { s.recipe_id = rid; s.servings = 1; changed(true); }, s.extra); });
@@ -620,19 +643,20 @@
       $$('[data-rm]').forEach(b => b.onclick = () => {
         const [d, s] = at(b.dataset.rm); const before = clone(d.meals); const i = d.meals.indexOf(s), nx = d.meals[i + 1];
         if (s.extra || (!s.recipe_id && s.own)) d.meals.splice(i, 1);
-        else if (nx && nx.extra) { delete nx.extra; if (s.own) nx.own = true; d.meals.splice(i, 1); } // the next food in this meal moves up
-        else { s.recipe_id = null; s.servings = 1; s.locked = false; }
+        else if (nx && nx.extra) { delete nx.extra; if (s.own) nx.own = true; if (s.alts) nx.alts = s.alts; d.meals.splice(i, 1); } // the next food in this meal moves up
+        else { s.recipe_id = null; s.servings = 1; s.locked = false; delete s.alts; }
         changed(true);
         toast('Removed.', { undo: async () => { d.meals = before; changed(true); } });
       });
       $$('[data-scale]').forEach(b => b.onclick = () => {
         const r = C.scaleDay(days[+b.dataset.scale], recipeById, T);
         if (!r.ok) return toast(r.reason, { err: true });
+        rematchAlts(days[+b.dataset.scale]);
         changed(true); toast('Portions scaled. Lock any meal you want to keep as is, then scale again.');
       });
       $$('[data-clear]').forEach(b => b.onclick = () => {
         const d = days[+b.dataset.clear]; const before = clone(d.meals);
-        d.meals = d.meals.filter(s => !s.extra && !s.own); d.meals.forEach(s => { s.recipe_id = null; s.servings = 1; s.locked = false; }); changed(true);
+        d.meals = d.meals.filter(s => !s.extra && !s.own); d.meals.forEach(s => { s.recipe_id = null; s.servings = 1; s.locked = false; delete s.alts; }); changed(true);
         toast('Day cleared.', { undo: async () => { d.meals = before; changed(true); } });
       });
       $$('[data-copy]').forEach(b => b.onclick = () => copyDayModal(days[+b.dataset.copy]));
@@ -732,32 +756,53 @@
     const draw = () => {
       const cl = clientById(P.client_id);
       m.el.querySelector('.mb').innerHTML = P.shared_at ? `
-        <p>Anyone with this link can see the plan. It shows ${cl ? esc(cl.full_name.split(' ')[0]) + "'s first name" : 'the plan name'}, the meals, portions, recipes and shopping list. Nothing else.</p>
+        <p>${cl && cl.email ? `<b>This plan is in ${esc(cl.full_name.split(' ')[0])}'s RTB Portal</b>, under Nutrition. It shows when they sign in with ${esc(cl.email)}.` : '<b>Not in the portal yet.</b> Add the member\'s email on their profile (the one they use for the RTB Portal) and it will show under Nutrition.'}</p>
+        <p style="margin-top:10px">There is also a private link. Anyone with this link can see the plan. It shows ${cl ? esc(cl.full_name.split(' ')[0]) + "'s first name" : 'the plan name'}, the meals, portions, recipes and shopping list. Nothing else.</p>
         <div class="row" style="margin-top:14px"><input id="shl" readonly value="${esc(link())}" class="grow"><button class="btn" id="shc">Copy link</button></div>
-        <div class="row" style="margin-top:12px"><a class="btn ghost" href="${esc(link())}" target="_blank" rel="noopener">Open it</a><span class="grow"></span><button class="btn danger sm" id="shoff">Stop sharing</button></div>
+        <div class="row" style="margin-top:12px"><a class="btn ghost" href="${esc(link())}" target="_blank" rel="noopener">Open it</a><span class="grow"></span><button class="btn danger sm" id="shoff">Take it back</button></div>
         <p class="muted small" style="margin-top:14px">Text or email the link to the member yourself. Changes you make to the plan show up on their link straight away.</p>`
-        : `<p>This makes a private link for the member. They do not need a login. The link only shows this plan.</p>${!P.client_id ? '<div class="warn">This plan has no member yet. You can still share it, for example as a sample plan.</div>' : ''}
-        <div class="row end" style="margin-top:18px"><button class="btn big" id="shon">Create the link</button></div>`;
+        : `<p>This puts the plan in the member's RTB Portal, under Nutrition${cl && cl.email ? ` (they sign in with ${esc(cl.email)})` : ''}. You also get a private link you can text them. The link only shows this plan.</p>${cl && !cl.email ? '<div class="warn">This member has no email saved, so the plan cannot show in their portal. Add the email they use for the RTB Portal on their profile.</div>' : ''}${!P.client_id ? '<div class="warn">This plan has no member yet. You can still share it, for example as a sample plan.</div>' : ''}
+        <div class="row end" style="margin-top:18px"><button class="btn big" id="shon">Send it</button></div>`;
       const on = $('#shon', m.el), off = $('#shoff', m.el), cp = $('#shc', m.el);
       if (on) on.onclick = async () => {
         P.share_token = P.share_token || DB.newToken(); P.shared_at = new Date().toISOString();
-        try { await save.now(); await guard('Could not share', () => DB.update('plans', P.id, { share_token: P.share_token, shared_at: P.shared_at })); const i = S.plans.findIndex(x => x.id === P.id); if (i >= 0) Object.assign(S.plans[i], { share_token: P.share_token, shared_at: P.shared_at }); draw(); $('#pshare').textContent = 'Shared ✓'; } catch (e) { P.shared_at = null; }
+        try { await save.now(); await guard('Could not share', () => DB.update('plans', P.id, { share_token: P.share_token, shared_at: P.shared_at })); const i = S.plans.findIndex(x => x.id === P.id); if (i >= 0) Object.assign(S.plans[i], { share_token: P.share_token, shared_at: P.shared_at }); draw(); $('#pshare').textContent = 'Sent ✓'; } catch (e) { P.shared_at = null; }
       };
       if (off) off.onclick = async () => {
-        try { await guard('Could not stop sharing', () => DB.update('plans', P.id, { shared_at: null, share_token: DB.newToken() })); P.shared_at = null; P.share_token = null; const i = S.plans.findIndex(x => x.id === P.id); if (i >= 0) S.plans[i].shared_at = null; toast('Link switched off. The old link no longer works.'); draw(); $('#pshare').textContent = 'Share with member'; } catch (e) { /* shown */ }
+        try { await guard('Could not stop sharing', () => DB.update('plans', P.id, { shared_at: null, share_token: DB.newToken() })); P.shared_at = null; P.share_token = null; const i = S.plans.findIndex(x => x.id === P.id); if (i >= 0) S.plans[i].shared_at = null; toast('Plan taken back. It is out of their portal and the old link no longer works.'); draw(); $('#pshare').textContent = 'Send to member'; } catch (e) { /* shown */ }
       };
       if (cp) cp.onclick = async () => { try { await navigator.clipboard.writeText(link()); toast('Link copied. Paste it into a text or email.'); } catch (e) { $('#shl', m.el).select(); document.execCommand('copy'); toast('Link copied.'); } };
     };
-    const m = modal('Share with member', '');
+    const m = modal('Send to member', '');
     draw();
+  }
+
+  /** A single food used as a meal. Makes a small library entry for it the first time, so plans, macros and the member page all just work. */
+  async function foodRecipe(f) {
+    const key = 'single:' + f.id, have = S.recipes.find(x => x.source_key === key);
+    if (have) return have.id;
+    const k = (+f.each_grams || 100) / 100, r1 = v => Math.round((+v || 0) * k * 10) / 10;
+    const row = { name: f.name, meal_types: ['Snack'], tags: ['single food'], photo_url: f.photo_url || null, serves: 1,
+      ingredients: [{ name: f.name, qty: f.each_grams ? 1 : 100, unit: f.each_grams ? 'each' : 'g', food_id: f.id }],
+      method: [f.each_grams ? 'No prep needed.' : 'Weigh out the amount shown.'],
+      kcal: Math.round((+f.kcal || 0) * k), protein: r1(f.protein), carbs: r1(f.carbs), fat: r1(f.fat), macros_from: 'typed', source: 'Single food', source_key: key };
+    const r = await guard('Could not add that food', () => DB.insert('recipes', row));
+    S.recipes.unshift(r);
+    return r.id;
   }
 
   function pickRecipe(slotName, cb, all) {
     const guess = all ? '' : MEAL_TYPES.find(t => (slotName || '').toLowerCase().includes(t.toLowerCase())) || '';
     let f = guess, s = '';
-    const m = modal(all ? 'Add to ' + (slotName || 'meal').toLowerCase() : 'Pick a ' + (slotName || 'meal').toLowerCase(), `<input id="pks" type="search" placeholder="Search recipes" autofocus><div class="filter" id="pkf" style="margin-top:10px"><button data-f="">All</button>${MEAL_TYPES.map(t => `<button data-f="${t}">${t}</button>`).join('')}</div><div class="pick" id="pkl"></div><div class="row" style="margin-top:12px"><a class="btn sm ghost" href="#/recipe/new" id="pknew">✚ New recipe</a></div>`);
+    const m = modal(all ? 'Add to ' + (slotName || 'meal').toLowerCase() : 'Pick a ' + (slotName || 'meal').toLowerCase(), `<input id="pks" type="search" placeholder="Search recipes" autofocus><div class="filter" id="pkf" style="margin-top:10px"><button data-f="">All</button>${MEAL_TYPES.map(t => `<button data-f="${t}">${t}</button>`).join('')}<button data-f="__food">Single foods</button></div><div class="pick" id="pkl"></div><div class="row" style="margin-top:12px"><a class="btn sm ghost" href="#/recipe/new" id="pknew">✚ New recipe</a></div>`);
     const draw = () => {
       $$('#pkf button', m.el).forEach(b => b.classList.toggle('on', b.dataset.f === f));
+      if (f === '__food') { // one food on its own: an apple, a tub of yoghurt, 100 g of chicken
+        const foods = S.foods.filter(x => !s || x.name.toLowerCase().includes(s.toLowerCase())).sort((a, b) => a.name.localeCompare(b.name));
+        $('#pkl', m.el).innerHTML = foods.map(x => { const k = (+x.each_grams || 100) / 100; return `<div class="libitem" data-fid="${x.id}">${x.photo_url ? `<img src="${esc(x.photo_url)}" alt="" loading="lazy">` : '<div class="t"></div>'}<div><b>${esc(x.name)}</b><span>${x.each_grams ? '1 item' : '100 g'} · ${r0(x.kcal * k)} kcal · P ${r0(x.protein * k)} · C ${r0(x.carbs * k)} · F ${r0(x.fat * k)}</span></div></div>`; }).join('') || '<div class="empty">No foods match. Add it on the Foods page.</div>';
+        $$('#pkl .libitem', m.el).forEach(el => el.onclick = async () => { try { const rid = await foodRecipe(byId(S.foods, el.dataset.fid)); m.close(); cb(rid); } catch (e) { /* shown */ } });
+        return;
+      }
       const rows = S.recipes.filter(r => (!f || (r.meal_types || []).includes(f)) && (!s || r.name.toLowerCase().includes(s.toLowerCase())));
       $('#pkl', m.el).innerHTML = rows.map(r => `<div class="libitem" data-rid="${r.id}">${r.photo_url ? `<img src="${esc(r.photo_url)}" alt="" loading="lazy">` : '<div class="t"></div>'}<div><b>${esc(r.name)}</b><span>${macroLine(r)}${needsWork(r) ? ' · needs details' : ''}</span></div></div>`).join('') || '<div class="empty">No recipes match. Try All.</div>';
       $$('#pkl .libitem', m.el).forEach(el => el.onclick = () => { m.close(); cb(el.dataset.rid); });
@@ -1011,12 +1056,19 @@
     shell('foods', `
       <div class="pagehead"><div class="grow"><h1>Foods</h1><p>Your food list, macros per 100 g (or 100 ml). Recipes use it to add up their macros. Starter values are approximate, so check labels for brands you use a lot. Copy numbers straight from MyFitnessPal or the packet.</p></div><button class="btn big" id="fadd">✚ Add a food</button></div>
       <input class="search" id="fs" type="search" placeholder="Search foods" style="margin-bottom:14px">
-      <div class="tblwrap"><table class="tbl"><thead><tr><th>Food</th><th>kcal</th><th>Protein</th><th>Carbs</th><th>Fat</th><th title="Weight of one, for eggs, bananas and so on">1 item (g)</th><th></th></tr></thead><tbody id="ft"></tbody></table></div>`);
+      <div class="tblwrap"><table class="tbl"><thead><tr><th>Photo</th><th>Food</th><th>kcal</th><th>Protein</th><th>Carbs</th><th>Fat</th><th title="Weight of one, for eggs, bananas and so on">1 item (g)</th><th></th></tr></thead><tbody id="ft"></tbody></table></div>`);
     const savers = {};
     const draw = () => {
       const s = $('#fs').value.toLowerCase();
       const rows = S.foods.filter(f => !s || f.name.toLowerCase().includes(s)).sort((a, b) => a.name.localeCompare(b.name)).slice(0, 300);
-      $('#ft').innerHTML = rows.map(f => `<tr data-id="${f.id}"><td><input data-k="name" value="${esc(f.name)}" style="min-width:220px"></td>${['kcal', 'protein', 'carbs', 'fat', 'each_grams'].map(k => `<td class="n"><input data-k="${k}" inputmode="decimal" value="${esc(f[k] == null ? '' : f[k])}"></td>`).join('')}<td><button class="iconbtn" data-del="${f.id}" title="Delete">✕</button></td></tr>`).join('') || '<tr><td colspan="7" class="muted">No foods match.</td></tr>';
+      $('#ft').innerHTML = rows.map(f => `<tr data-id="${f.id}"><td><button class="fph" data-ph="${f.id}" title="${f.photo_url ? 'Change photo' : 'Add a photo'}">${f.photo_url ? `<img src="${esc(f.photo_url)}" alt="" loading="lazy">` : '＋'}</button></td><td><input data-k="name" value="${esc(f.name)}" style="min-width:220px"></td>${['kcal', 'protein', 'carbs', 'fat', 'each_grams'].map(k => `<td class="n"><input data-k="${k}" inputmode="decimal" value="${esc(f[k] == null ? '' : f[k])}"></td>`).join('')}<td><button class="iconbtn" data-del="${f.id}" title="Delete">✕</button></td></tr>`).join('') || '<tr><td colspan="8" class="muted">No foods match.</td></tr>';
+      $$('[data-ph]').forEach(b => b.onclick = () => { const inp = document.createElement('input'); inp.type = 'file'; inp.accept = 'image/*';
+        inp.onchange = async () => { const file = inp.files[0], f = byId(S.foods, b.dataset.ph); if (!file) return; b.innerHTML = '…';
+          try { const url = await DB.uploadPhoto(await compressImage(file, 800, 0.82), f.name + '.jpg'); await DB.update('foods', f.id, { photo_url: url }); f.photo_url = url;
+            const sr = S.recipes.find(x => x.source_key === 'single:' + f.id); if (sr) { await DB.update('recipes', sr.id, { photo_url: url }); sr.photo_url = url; }
+            toast('Photo added.'); } catch (e) { toast('Photo did not upload: ' + DB.friendly(e), { err: true }); }
+          draw(); };
+        inp.click(); });
       $$('#ft input').forEach(i => i.oninput = () => {
         const id = i.closest('tr').dataset.id, f = byId(S.foods, id);
         f[i.dataset.k] = i.dataset.k === 'name' ? i.value : num(i.value);
