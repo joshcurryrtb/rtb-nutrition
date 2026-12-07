@@ -574,7 +574,7 @@
     };
     const setup = () => { P.weeks = +$('#sw').value; P.days_per_week = +$('#sd').value; P.meals_per_day = +$('#sm').value; C.normalisePlan(P); if (week > P.weeks) week = P.weeks; $('#mnames').innerHTML = P.meal_names.map((n, i) => `<input data-mn="${i}" value="${esc(n)}" style="width:140px">`).join(''); bindNames(); changed(true); drawWeeks(); };
     $('#sw').onchange = setup; $('#sd').onchange = setup; $('#sm').onchange = setup;
-    const bindNames = () => $$('[data-mn]').forEach(i => i.oninput = () => { P.meal_names[+i.dataset.mn] = i.value; P.days.forEach(d => { d.meals[+i.dataset.mn].slot = i.value; }); save(); drawDays(); });
+    const bindNames = () => $$('[data-mn]').forEach(i => i.oninput = () => { P.meal_names[+i.dataset.mn] = i.value; C.normalisePlan(P); save(); drawDays(); });
     bindNames();
     $('#pmsg').oninput = e => { P.member_message = e.target.value; save(); };
     $('#pnotes').oninput = e => { P.notes = e.target.value; save(); };
@@ -597,25 +597,33 @@
       $('#days').innerHTML = days.map((d, di) => `
         <div class="day"><div class="dh"><h3>${dayTitle(d)}</h3><input data-label="${di}" placeholder="Label, e.g. Training day (optional)" value="${esc(d.label || '')}"></div>
           <div class="tot" data-tot="${di}">${totalsHtml(d)}</div>
-          ${d.meals.map((s, si) => { const r = s.recipe_id ? recipeById(s.recipe_id) : null; return `<div class="slot" data-slot="${di}:${si}"><div class="sl">${esc(s.slot)}</div>
-            ${s.recipe_id ? (r ? `<div class="pic" data-pick="${di}:${si}">${photo(r.photo_url, r.name)}</div><div class="info"><b data-pick="${di}:${si}" title="Change meal">${esc(r.name)}</b><span>${macroLine(C.slotMacros(r, s.servings))}</span></div>
-              <div class="stepper" title="Portion size"><button data-step="${di}:${si}:-1" aria-label="Smaller">−</button><span>×${(+s.servings).toFixed(2).replace(/\.?0+$/, '')}</span><button data-step="${di}:${si}:1" aria-label="Bigger">+</button></div>
-              <button class="iconbtn ${s.locked ? 'on' : ''}" data-lock="${di}:${si}" title="${s.locked ? 'Portion locked. Scaling will not change it' : 'Lock this portion so scaling leaves it alone'}">${s.locked ? '🔒' : '🔓'}</button>
-              <button class="iconbtn" data-rm="${di}:${si}" title="Remove">✕</button>` : `<div class="info"><b>Recipe deleted</b><span>Pick another meal</span></div><button class="iconbtn" data-rm="${di}:${si}">✕</button>`)
-              : `<button class="add" data-pick="${di}:${si}">+ Add ${esc(s.slot.toLowerCase())}</button>`}</div>`; }).join('')}
+          ${d.meals.map((s, si) => { const r = s.recipe_id ? recipeById(s.recipe_id) : null; const k = `${di}:${si}`; const nx = d.meals[si + 1]; const low = esc(s.slot.toLowerCase());
+            return `<div class="slot${s.extra ? ' extra' : ''}${nx && nx.extra ? ' joined' : ''}" data-slot="${k}"><div class="sl">${s.extra ? '' : esc(s.slot)}</div>
+            ${s.recipe_id ? (r ? `<div class="pic" data-pick="${k}">${photo(r.photo_url, r.name)}</div><div class="info"><b data-pick="${k}" title="Change this food">${esc(r.name)}</b><span>${macroLine(C.slotMacros(r, s.servings))}</span></div>
+              <div class="stepper" title="Portion size"><button data-step="${k}:-1" aria-label="Smaller">−</button><span>×${(+s.servings).toFixed(2).replace(/\.?0+$/, '')}</span><button data-step="${k}:1" aria-label="Bigger">+</button></div>
+              <button class="iconbtn ${s.locked ? 'on' : ''}" data-lock="${k}" title="${s.locked ? 'Portion locked. Scaling will not change it' : 'Lock this portion so scaling leaves it alone'}">${s.locked ? '🔒' : '🔓'}</button>
+              <button class="iconbtn" data-rm="${k}" title="Remove">✕</button>` : `<div class="info"><b>Recipe deleted</b><span>Pick another meal</span></div><button class="iconbtn" data-rm="${k}">✕</button>`)
+              : `<button class="add" data-pick="${k}">+ Add ${low}</button>${s.own ? `<button class="iconbtn" data-rm="${k}" title="Remove this meal">✕</button>` : ''}`}</div>${s.recipe_id && !(nx && nx.extra) ? `<div class="slotmore" data-more="${k}"><div class="sl"></div><button data-morebtn="${k}">+ Add another food to ${low}</button></div>` : ''}`; }).join('')}
+          <div class="addmeal"><button data-addmeal="${di}">+ Add a meal</button></div>
           <div class="df"><button class="btn sm" data-scale="${di}">⚖ Scale to targets</button><button class="btn sm ghost" data-copy="${di}">Copy day…</button><button class="btn sm ghost" data-clear="${di}">Clear</button></div></div>`).join('');
       bindDays(days);
     }
     function bindDays(days) {
       const at = s => { const [di, si] = s.split(':').map(Number); return [days[di], days[di].meals[si]]; };
       $$('[data-label]').forEach(i => i.oninput = () => { days[+i.dataset.label].label = i.value; save(); });
-      $$('[data-pick]').forEach(b => b.onclick = () => { const [d, s] = at(b.dataset.pick); pickRecipe(s.slot, rid => { s.recipe_id = rid; s.servings = 1; changed(true); }); });
+      $$('[data-pick]').forEach(b => b.onclick = () => { const [d, s] = at(b.dataset.pick); pickRecipe(s.slot, rid => { s.recipe_id = rid; s.servings = 1; changed(true); }, s.extra); });
+      const addFood = (d, s, rid) => { const before = clone(d.meals); let i = d.meals.indexOf(s) + 1; while (d.meals[i] && d.meals[i].extra) i++; d.meals.splice(i, 0, { slot: s.slot, recipe_id: rid, servings: 1, locked: false, extra: true }); changed(true); toast('Added to ' + s.slot.toLowerCase() + '.', { undo: async () => { d.meals = before; changed(true); } }); };
+      $$('[data-morebtn]').forEach(b => b.onclick = () => { const [d, s] = at(b.dataset.morebtn); pickRecipe(s.slot, rid => addFood(d, s, rid), true); });
+      $$('[data-addmeal]').forEach(b => b.onclick = () => addMealModal(days[+b.dataset.addmeal]));
       $$('[data-step]').forEach(b => b.onclick = () => { const [di, si, dir] = b.dataset.step.split(':').map(Number); const s = days[di].meals[si]; s.servings = Math.max(0.25, Math.round(((+s.servings || 1) + dir * 0.25) * 4) / 4); changed(true); });
       $$('[data-lock]').forEach(b => b.onclick = () => { const [, s] = at(b.dataset.lock); s.locked = !s.locked; changed(true); });
       $$('[data-rm]').forEach(b => b.onclick = () => {
-        const [, s] = at(b.dataset.rm); const before = { recipe_id: s.recipe_id, servings: s.servings, locked: s.locked };
-        s.recipe_id = null; s.servings = 1; s.locked = false; changed(true);
-        toast('Meal removed.', { undo: async () => { Object.assign(s, before); changed(true); } });
+        const [d, s] = at(b.dataset.rm); const before = clone(d.meals); const i = d.meals.indexOf(s), nx = d.meals[i + 1];
+        if (s.extra || (!s.recipe_id && s.own)) d.meals.splice(i, 1);
+        else if (nx && nx.extra) { delete nx.extra; if (s.own) nx.own = true; d.meals.splice(i, 1); } // the next food in this meal moves up
+        else { s.recipe_id = null; s.servings = 1; s.locked = false; }
+        changed(true);
+        toast('Removed.', { undo: async () => { d.meals = before; changed(true); } });
       });
       $$('[data-scale]').forEach(b => b.onclick = () => {
         const r = C.scaleDay(days[+b.dataset.scale], recipeById, T);
@@ -624,7 +632,7 @@
       });
       $$('[data-clear]').forEach(b => b.onclick = () => {
         const d = days[+b.dataset.clear]; const before = clone(d.meals);
-        d.meals.forEach(s => { s.recipe_id = null; s.servings = 1; s.locked = false; }); changed(true);
+        d.meals = d.meals.filter(s => !s.extra && !s.own); d.meals.forEach(s => { s.recipe_id = null; s.servings = 1; s.locked = false; }); changed(true);
         toast('Day cleared.', { undo: async () => { d.meals = before; changed(true); } });
       });
       $$('[data-copy]').forEach(b => b.onclick = () => copyDayModal(days[+b.dataset.copy]));
@@ -638,6 +646,27 @@
           const [, s] = at(el.dataset.slot); s.recipe_id = rid; s.servings = 1; changed(true);
         });
       });
+      // dropping on the "add another food" row adds to that meal instead of replacing
+      $$('.slotmore').forEach(el => {
+        el.addEventListener('dragover', e => { e.preventDefault(); el.classList.add('drop'); });
+        el.addEventListener('dragleave', () => el.classList.remove('drop'));
+        el.addEventListener('drop', e => { e.preventDefault(); el.classList.remove('drop'); const rid = e.dataTransfer.getData('text/recipe'); if (!rid) return; const [d, s] = at(el.dataset.more); addFood(d, s, rid); });
+      });
+    }
+    function addMealModal(d) {
+      const heads = d.meals.map((s, i) => ({ s, i })).filter(x => !x.s.extra);
+      const m = modal('Add a meal', `<div class="fields"><label class="field"><span>What is it?</span><input id="amn" value="Snack" list="amnl"><datalist id="amnl">${['Snack', 'Breakfast', 'Lunch', 'Dinner', 'Dessert', 'Pre training', 'Post training', 'Supper'].map(n => `<option value="${n}">`).join('')}</datalist></label>
+        <label class="field"><span>Where does it go?</span><select id="amp"><option value="-1">First thing</option>${heads.map((x, n) => `<option value="${x.i}" ${n === heads.length - 1 ? 'selected' : ''}>After ${esc(x.s.slot.toLowerCase())}${heads.filter(y => y.s.slot === x.s.slot).length > 1 ? ' (meal ' + (n + 1) + ')' : ''}</option>`).join('')}</select></label></div>
+        <p class="muted small" style="margin-top:8px">This adds the meal to ${esc(dayTitle(d).toLowerCase())} only. Use Copy day to put it on other days.</p><div class="row end" style="margin-top:16px"><button class="btn" id="amgo">Add and pick a food</button></div>`);
+      $('#amgo', m.el).onclick = () => {
+        const name = $('#amn', m.el).value.trim() || 'Snack', before = clone(d.meals);
+        let i = +$('#amp', m.el).value + 1; while (d.meals[i] && d.meals[i].extra) i++;
+        const meal = { slot: name, recipe_id: null, servings: 1, locked: false, own: true };
+        d.meals.splice(i, 0, meal); m.close(); changed(true);
+        toast(name + ' added.', { undo: async () => { d.meals = before; changed(true); } });
+        pickRecipe(name, rid => { meal.recipe_id = rid; changed(true); });
+      };
+      setTimeout(() => { const el = $('#amn', m.el); el.focus(); el.select(); }, 50);
     }
     function copyDayModal(src) {
       const opts = P.days.filter(d => d !== src);
@@ -723,10 +752,10 @@
     draw();
   }
 
-  function pickRecipe(slotName, cb) {
-    const guess = MEAL_TYPES.find(t => (slotName || '').toLowerCase().includes(t.toLowerCase())) || '';
+  function pickRecipe(slotName, cb, all) {
+    const guess = all ? '' : MEAL_TYPES.find(t => (slotName || '').toLowerCase().includes(t.toLowerCase())) || '';
     let f = guess, s = '';
-    const m = modal('Pick a ' + (slotName || 'meal').toLowerCase(), `<input id="pks" type="search" placeholder="Search recipes" autofocus><div class="filter" id="pkf" style="margin-top:10px"><button data-f="">All</button>${MEAL_TYPES.map(t => `<button data-f="${t}">${t}</button>`).join('')}</div><div class="pick" id="pkl"></div><div class="row" style="margin-top:12px"><a class="btn sm ghost" href="#/recipe/new" id="pknew">✚ New recipe</a></div>`);
+    const m = modal(all ? 'Add to ' + (slotName || 'meal').toLowerCase() : 'Pick a ' + (slotName || 'meal').toLowerCase(), `<input id="pks" type="search" placeholder="Search recipes" autofocus><div class="filter" id="pkf" style="margin-top:10px"><button data-f="">All</button>${MEAL_TYPES.map(t => `<button data-f="${t}">${t}</button>`).join('')}</div><div class="pick" id="pkl"></div><div class="row" style="margin-top:12px"><a class="btn sm ghost" href="#/recipe/new" id="pknew">✚ New recipe</a></div>`);
     const draw = () => {
       $$('#pkf button', m.el).forEach(b => b.classList.toggle('on', b.dataset.f === f));
       const rows = S.recipes.filter(r => (!f || (r.meal_types || []).includes(f)) && (!s || r.name.toLowerCase().includes(s.toLowerCase())));

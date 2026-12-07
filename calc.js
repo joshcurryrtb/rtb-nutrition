@@ -284,11 +284,15 @@
     const days = [];
     for (let w = 1; w <= p.weeks; w++) for (let d = 1; d <= p.days_per_week; d++) {
       const ex = old.find(x => +x.week === w && +x.day === d) || { week: w, day: d, label: '', meals: [] };
-      const meals = [];
-      for (let i = 0; i < p.meals_per_day; i++) {
-        const m = (ex.meals || [])[i] || { recipe_id: null, servings: 1, locked: false };
-        meals.push({ slot: names[i], recipe_id: m.recipe_id || null, servings: m.servings == null ? 1 : +m.servings, locked: !!m.locked });
-      }
+      // A day is a flat list. `extra` = another food in the meal above it. `own` = a meal added to this day only.
+      const meals = []; let i = 0, keep = false;
+      (ex.meals || []).forEach(m => {
+        const e = { slot: '', recipe_id: m.recipe_id || null, servings: m.servings == null ? 1 : +m.servings, locked: !!m.locked };
+        if (m.extra) { if (keep && e.recipe_id) { e.slot = meals[meals.length - 1].slot; e.extra = true; meals.push(e); } return; }
+        if (m.own) { keep = true; e.slot = m.slot || 'Snack'; e.own = true; meals.push(e); return; }
+        if (i < p.meals_per_day) { keep = true; e.slot = names[i++]; meals.push(e); } else keep = false;
+      });
+      while (i < p.meals_per_day) meals.push({ slot: names[i++], recipe_id: null, servings: 1, locked: false });
       days.push({ week: w, day: d, label: ex.label || '', meals });
     }
     p.days = days;
